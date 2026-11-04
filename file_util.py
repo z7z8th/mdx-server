@@ -61,18 +61,20 @@ def file_util_is_ext(path, ext):
         return False
 
 
-def file_util_get_files(root_dir, result_list):
+def file_util_get_files(root_dir, result_list, recursive=True):
     """得到指定路径所有文件"""
     #print(root_dir)
-    if file_util_is_exists(root_dir):
-        for lists in os.listdir(root_dir):
-            path = os.path.join(root_dir, lists)
-            if os.path.isdir(path):
-                file_util_get_files(path, result_list)
-            if os.path.isfile(path):
-                result_list.append(path)
-    else:
+    if not file_util_is_exists(root_dir):
         print("path [ "+ root_dir +" ] does not exist")
+        return
+
+    for lists in os.listdir(root_dir):
+        path = os.path.join(root_dir, lists)
+        if recursive and os.path.isdir(path):
+            file_util_get_files(path, result_list)
+        if os.path.isfile(path):
+            result_list.append(path)
+
 
 def file_util_is_exists(path):
     """判断文件或目录是否存在"""

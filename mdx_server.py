@@ -14,10 +14,12 @@ else:
     import tkinter as tk
     import tkinter.filedialog as filedialog
 
+import traceback
 from wsgiref.simple_server import make_server
 from file_util import *
 from mdx_util import *
 from mdict_query import IndexBuilder
+
 
 """
 browser URL:
@@ -47,63 +49,103 @@ content_type_map = {
 try:
     # PyInstaller creates a temp folder and stores path in _MEIPASS
     #base_path = sys._MEIPASS
-    base_path = os.path.dirname(sys.executable)
+    base_path = os.path.abspath(os.path.dirname(sys.argv[0]))
 except Exception:
     base_path = os.path.abspath(".")
         
-resource_path = os.path.join(base_path, 'mdx')
-print("resouce path : " + resource_path)
+res_dir = os.path.join(base_path, 'res')
+print("resouce path : " + res_dir)
 builder = None
-
+mdx_path = None
+url_map = {}
 
 def get_url_map():
+    global mdx_path
+
     result = {}
     files = []
 
     # resource_path = '/mdx'
-    file_util_get_files(resource_path, files)
-    for p in files:
-        if file_util_get_ext(p) in content_type_map:
-            p = p.replace('\\', '/')
-            result[re.match('.*?/mdx(/.*)', p).groups()[0]] = p
+    file_util_get_files(res_dir, files)
+    mdx_dir = os.path.dirname(mdx_path)
+    file_util_get_files(os.path.dirname(mdx_path), files, recursive=False)
+    for f in files:
+        if file_util_get_ext(f) in content_type_map:
+            f = f.replace('\\', '/')
+            if res_dir in f:
+                # result[re.match(r'.*/res(/.*)', f).groups()[0]] = f
+                bdir = res_dir
+            elif mdx_dir in f:
+                bdir = mdx_dir
+            else:
+                raise Exception(f'suspicious path `{f}`')
+
+            relpath = os.path.relpath(f, bdir)
+            result[f"/{relpath}"] = f
+
     return result
 
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from urllib.parse import parse_qs, urlparse
 
-def application(environ, start_response):
-    path_info = environ['PATH_INFO'].encode('iso8859-1').decode('utf-8')
-    print(path_info)
+
+class MDXHttpHandler(BaseHTTPRequestHandler):
+
+  def _send_response(self, status, headers, body):
+      self.send_response(status)
+      for hdr in headers:
+        self.send_header(*hdr)
+      self.end_headers()
+      self.wfile.write(body)
+
+  def do_GET(self):
+    try:
+        self._do_GET()
+    except Exception as e:
+        traceback.print_exc()
+        self._send_response(500, [('Content-Type', 'text/html; charset=utf-8')], b'<h1>500 Internal Server Error</h1>')
+
+
+  def _do_GET(self):
+    # Parse the URL path and query parameters
+    parsed_url = urlparse(self.path)
+    path_info = parsed_url.path
+    # query_params = parse_qs(parsed_url.query)
+    path_info = os.path.normpath(path_info)
+    # print(path_info)
     m = re.match('/(.*)', path_info)
     word = ''
-    if m is not None:
-        word = m.groups()[0]
-
-    url_map = get_url_map()
+    if m:
+        word = m[0]
 
     if path_info in url_map:
         url_file = url_map[path_info]
         content_type = content_type_map.get(file_util_get_ext(url_file), 'text/html; charset=utf-8')
-        start_response('200 OK', [('Content-Type', content_type)])
-        return [file_util_read_byte(url_file)]
+        self._send_response(200, [('Content-Type', content_type)], file_util_read_byte(url_file))
     elif file_util_get_ext(path_info) in content_type_map:
         content_type = content_type_map.get(file_util_get_ext(path_info), 'text/html; charset=utf-8')
-        start_response('200 OK', [('Content-Type', content_type)])
-        return get_definition_mdd(path_info, builder)
+        self._send_response(200, [('Content-Type', content_type)], get_definition_mdd(path_info, builder))
     else:
-        start_response('200 OK', [('Content-Type', 'text/html; charset=utf-8')])
-        return get_definition_mdx(path_info[1:], builder)
-
-
-    start_response('200 OK', [('Content-Type', 'text/html; charset=utf-8')])
-    return [b'<h1>WSGIServer ok!</h1>']
+        wdef =  get_definition_mdx(path_info[1:], builder, res_dir=res_dir)
+        if wdef:
+            self._send_response(200, [('Content-Type', 'text/html; charset=utf-8')], wdef)
+        else:
+            self._send_response(404, [('Content-Type', 'text/html; charset=utf-8')], b'<h1>404 Not Found</h1>')
 
 
 # 新线程执行的代码
-def loop():
-    # 创建一个服务器，IP地址为空，端口是8000，处理函数是application:
-    httpd = make_server('', 8000, application)
-    print("Serving HTTP on port 8000...")
-    # 开始监听HTTP请求:
-    httpd.serve_forever()
+def server_loop():
+    HOST = '127.0.0.1'
+    PORT = 8000
+
+    server = HTTPServer((HOST, PORT), MDXHttpHandler)
+    print(f'Server running at http://{HOST}:{PORT}/')
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print('\nServer stopped.')
+        server.server_close()
 
 
 if __name__ == '__main__':
@@ -111,16 +153,21 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("filename", nargs='?', help="mdx file name")
     args = parser.parse_args()
+    
+    mdx_path = args.filename
 
     # use GUI to select file, default to extract
-    if not args.filename:
+    if not mdx_path:
         root = tk.Tk()
         root.withdraw()
-        args.filename = filedialog.askopenfilename(parent=root)
+        mdx_path = filedialog.askopenfilename(parent=root)
 
-    if not os.path.exists(args.filename):
+    if not os.path.exists(mdx_path):
         print("Please specify a valid MDX/MDD file")
     else:
-        builder = IndexBuilder(args.filename)
-        t = threading.Thread(target=loop, args=())
-        t.start()
+        url_map = get_url_map()
+        print(f'url_map {url_map}')
+
+        builder = IndexBuilder(mdx_path)
+        server_loop()
+

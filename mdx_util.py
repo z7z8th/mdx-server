@@ -1,23 +1,24 @@
-# -*- coding: utf-8 -*-
-# version: python 3.5
-
 import sys
 import re
 from file_util import *
 
-def get_definition_mdx(word, builder):
+def get_definition_mdx(word, builder, res_dir):
     """根据关键字得到MDX词典的解释"""
     content = builder.mdx_lookup(word)
     if len(content) < 1:
-        fp = os.popen('python lemma.py ' + word)
-        word = fp.read().strip()
-        fp.close()
-        print("lemma: " + word)
-        content = builder.mdx_lookup(word)
-    pattern = re.compile(r"@@@LINK=([\w\s]*)")
-    rst = pattern.match(content[0])
-    if rst is not None:
-        link = rst.group(1).strip()
+        try:
+            from pattern.en import lemma
+            word = lemma(word)
+            print("lemma: " + word)
+            content = builder.mdx_lookup(word)
+        except:
+            pass
+
+    if len(content) < 1:
+        return
+    rst = re.match(r"@@@LINK=([\w\s]+)", content[0])
+    if rst:
+        link = rst[1].strip()
         content = builder.mdx_lookup(link)
     str_content = ""
     if len(content) > 0:
@@ -28,16 +29,7 @@ def get_definition_mdx(word, builder):
     injection_html = ''
     output_html = ''
 
-    try:
-        # PyInstaller creates a temp folder and stores path in _MEIPASS
-        # base_path = sys._MEIPASS
-        base_path = os.path.dirname(sys.executable)
-    except Exception:
-        base_path = os.path.abspath(".")
-            
-    resource_path = os.path.join(base_path, 'mdx')
-
-    file_util_get_files(resource_path, injection)
+    file_util_get_files(res_dir, injection)
 
     for p in injection:
         if file_util_is_ext(p, 'html'):
@@ -45,13 +37,13 @@ def get_definition_mdx(word, builder):
 
     #return [bytes(str_content, encoding='utf-8')]
     output_html = str_content + injection_html
-    return [output_html.encode('utf-8')]
+    return output_html.encode('utf-8')
 
 def get_definition_mdd(word, builder):
     """根据关键字得到MDX词典的媒体"""
     word = word.replace("/","\\")
     content = builder.mdd_lookup(word)
     if len(content) > 0:
-        return [content[0]]
+        return content[0]
     else:
-        return []
+        return 
