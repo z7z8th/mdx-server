@@ -1,0 +1,18 @@
+[Unit]
+Description=MDX Server
+After=network.target
+
+[Service]
+# Use the full path to your python executable (or virtual environment python)
+ExecStart=/usr/bin/python3 %h/src/mdx-server/mdx_server.py
+
+# Automatically restart the service if it crashes
+Restart=always
+RestartSec=10
+
+# Log output directly to the systemd journal
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

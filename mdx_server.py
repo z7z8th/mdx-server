@@ -23,7 +23,7 @@ from mdict_query import IndexBuilder
 
 """
 browser URL:
-http://localhost:8000/test
+http://localhost:8001/test
 """
 
 content_type_map = {
@@ -136,7 +136,7 @@ class MDXHttpHandler(BaseHTTPRequestHandler):
 # 新线程执行的代码
 def server_loop():
     HOST = '127.0.0.1'
-    PORT = 8000
+    PORT = 8001
 
     server = HTTPServer((HOST, PORT), MDXHttpHandler)
     print(f'Server running at http://{HOST}:{PORT}/')
@@ -150,11 +150,23 @@ def server_loop():
 
 if __name__ == '__main__':
     import argparse
+    import json
     parser = argparse.ArgumentParser()
     parser.add_argument("filename", nargs='?', help="mdx file name")
     args = parser.parse_args()
     
     mdx_path = args.filename
+    config = {}
+
+    try:
+        with open(os.path.join(base_path, 'config.json'), 'r') as f:
+            config = json.load(f)
+    except:
+        print(f'*** Load config.json Failed.')
+        traceback.print_exc()
+    
+    if not mdx_path and config:
+        mdx_path = config['mdx_path']
 
     # use GUI to select file, default to extract
     if not mdx_path:
@@ -165,6 +177,15 @@ if __name__ == '__main__':
     if not os.path.exists(mdx_path):
         print("Please specify a valid MDX/MDD file")
     else:
+        if config['mdx_path'] != mdx_path:
+            config['mdx_path'] = mdx_path
+            try:
+                with open(os.path.join(base_path, 'config.json'), 'w+') as f:
+                    json.dump(config, f)
+            except:
+                print(f'*** Save config.json Failed.')
+                traceback.print_exc()
+
         url_map = get_url_map()
         print(f'url_map {url_map}')
 
