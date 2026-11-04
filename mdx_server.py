@@ -85,52 +85,60 @@ def get_url_map():
 
     return result
 
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import HTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 
-class MDXHttpHandler(BaseHTTPRequestHandler):
+class MDXHttpHandler(SimpleHTTPRequestHandler):
 
-  def _send_response(self, status, headers, body):
-      self.send_response(status)
-      for hdr in headers:
-        self.send_header(*hdr)
-      self.end_headers()
-      self.wfile.write(body)
+    def _send_response(self, status, headers, body, is_head=False):
+        self.send_response(status)
+        for hdr in headers:
+            self.send_header(*hdr)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        if not is_head:
+            self.wfile.write(body)
 
-  def do_GET(self):
-    try:
-        self._do_GET()
-    except Exception as e:
-        traceback.print_exc()
-        self._send_response(500, [('Content-Type', 'text/html; charset=utf-8')], b'<h1>500 Internal Server Error</h1>')
+    def do_HEAD(self):
+        try:
+            self._do_GET(is_head=True)
+        except Exception as e:
+            traceback.print_exc()
+            self._send_response(500, [('Content-Type', 'text/html; charset=utf-8')], b'<h1>500 Internal Server Error</h1>')
+
+    def do_GET(self):
+        try:
+            self._do_GET(is_head=False)
+        except Exception as e:
+            traceback.print_exc()
+            self._send_response(500, [('Content-Type', 'text/html; charset=utf-8')], b'<h1>500 Internal Server Error</h1>')
 
 
-  def _do_GET(self):
-    # Parse the URL path and query parameters
-    parsed_url = urlparse(self.path)
-    path_info = parsed_url.path
-    # query_params = parse_qs(parsed_url.query)
-    path_info = os.path.normpath(path_info)
-    # print(path_info)
-    m = re.match('/(.*)', path_info)
-    word = ''
-    if m:
-        word = m[0]
+    def _do_GET(self, is_head):
+        # Parse the URL path and query parameters
+        parsed_url = urlparse(self.path)
+        path_info = parsed_url.path
+        # query_params = parse_qs(parsed_url.query)
+        path_info = os.path.normpath(path_info)
+        # print(f'path_info {path_info}')
 
-    if path_info in url_map:
-        url_file = url_map[path_info]
-        content_type = content_type_map.get(file_util_get_ext(url_file), 'text/html; charset=utf-8')
-        self._send_response(200, [('Content-Type', content_type)], file_util_read_byte(url_file))
-    elif file_util_get_ext(path_info) in content_type_map:
-        content_type = content_type_map.get(file_util_get_ext(path_info), 'text/html; charset=utf-8')
-        self._send_response(200, [('Content-Type', content_type)], get_definition_mdd(path_info, builder))
-    else:
-        wdef =  get_definition_mdx(path_info[1:], builder, res_dir=res_dir)
-        if wdef:
-            self._send_response(200, [('Content-Type', 'text/html; charset=utf-8')], wdef)
+        # m = re.match('/(.*)', path_info)
+        # word = ''
+        # if m:
+        #     word = m[0]
+
+        if path_info in url_map:
+            url_file = url_map[path_info]
+            content_type = content_type_map.get(file_util_get_ext(url_file), 'text/html; charset=utf-8')
+            self._send_response(200, [('Content-Type', content_type)], not is_head and file_util_read_byte(url_file), is_head)
+        elif file_util_get_ext(path_info) in content_type_map:
+            content_type = content_type_map.get(file_util_get_ext(path_info), 'text/html; charset=utf-8')
+            mdd_content = get_definition_mdd(path_info, builder)
+            self._send_response(200 if mdd_content else 404, [('Content-Type', content_type)], not is_head and mdd_content, is_head)
         else:
-            self._send_response(404, [('Content-Type', 'text/html; charset=utf-8')], b'<h1>404 Not Found</h1>')
+            wdef =  get_definition_mdx(path_info[1:], builder, res_dir=res_dir)
+            self._send_response(200 if wdef else 404, [('Content-Type', 'text/html; charset=utf-8')], wdef or b'<h1>404 Not Found</h1>', is_head)
 
 
 # 新线程执行的代码
