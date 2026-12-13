@@ -172,11 +172,11 @@ if __name__ == '__main__':
     config = {}
 
     try:
-        with open(os.path.join(base_path, 'config.json'), 'r') as f:
+        with open(os.path.join(base_path, 'config.json'), 'r', encoding='utf-8') as f:
             config = json.load(f)
-    except:
-        print(f'[ERROR] Load config.json Failed.')
-        traceback.print_exc()
+    except Exception as e:
+        print(f'[ERROR] Load config.json Failed. {e}')
+        # traceback.print_exc()
     
     if not mdx_paths and config:
         mdx_paths = config.get('mdx_paths', [])
@@ -201,9 +201,10 @@ if __name__ == '__main__':
 
     if config.get('mdx_paths', []) != mdx_paths:
         config['mdx_paths'] = mdx_paths
+        print(f"config {config}")
         try:
             with open(os.path.join(base_path, 'config.json'), 'w+', encoding='utf-8') as f:
-                json.dump(config, f)
+                json.dump(config, f, ensure_ascii=False, indent=2)
         except:
             print(f'[ERROR] Save config.json Failed.')
             traceback.print_exc()

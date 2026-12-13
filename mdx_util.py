@@ -3,7 +3,7 @@ import re
 from file_util import *
 from mdict_query import IndexBuilder
 
-def get_definition_mdx(word, builder, res_dir):
+def get_definition_mdx(word, builder, res_dir, with_title=True):
     """根据关键字得到MDX词典的解释"""
     content = builder.mdx_lookup(word)
     if len(content) < 1:
@@ -37,7 +37,10 @@ def get_definition_mdx(word, builder, res_dir):
             injection_html += file_util_read_text(p)
 
     #return [bytes(str_content, encoding='utf-8')]
-    output_html = str_content + injection_html
+    title = ''
+    if with_title:
+        title = f"<div style='border: 1px solid #ccc; border-radius: 8px; padding-left: 0.5rem; margin-top: 1rem;'>{builder._title}</div>"
+    output_html = title + str_content + injection_html
     return output_html
 
 def get_definition_mdd(word, builder: IndexBuilder):
