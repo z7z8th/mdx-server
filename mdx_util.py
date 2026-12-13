@@ -15,7 +15,7 @@ def get_definition_mdx(word, builder, res_dir):
             pass
 
     if len(content) < 1:
-        return
+        return ''
     rst = re.match(r"@@@LINK=([\w\s]+)", content[0])
     if rst:
         link = rst[1].strip()
@@ -37,7 +37,7 @@ def get_definition_mdx(word, builder, res_dir):
 
     #return [bytes(str_content, encoding='utf-8')]
     output_html = str_content + injection_html
-    return output_html.encode('utf-8')
+    return output_html
 
 def get_definition_mdd(word, builder):
     """根据关键字得到MDX词典的媒体"""
