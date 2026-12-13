@@ -38,10 +38,13 @@ def get_definition_mdx(word, builder, res_dir, with_title=True):
 
     #return [bytes(str_content, encoding='utf-8')]
     title = ''
+    output_html = str_content + injection_html
     if with_title:
-        title = f"<div style='border: 1px solid #ccc; border-radius: 8px; padding-left: 0.5rem; margin-top: 1rem;'>{builder._title}</div>"
-    output_html = title + str_content + injection_html
-    return output_html
+        title = f"<div style='border: 1px solid #ccc; border-radius: 8px; padding-left: 0.5rem; margin-top: 1rem;'>{word} | {builder._title}</div>"
+    if output_html:
+        return title + output_html
+    else:
+        return ''
 
 def get_definition_mdd(word, builder: IndexBuilder):
     """根据关键字得到MDX词典的媒体"""

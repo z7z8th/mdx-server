@@ -20,7 +20,9 @@ from file_util import *
 from mdx_util import *
 from mdict_query import IndexBuilder
 
-
+ERROR='\033[30m'
+WARN='\033[33m'
+RESET='\033[0m'
 """
 browser URL:
 http://localhost:8001/test
@@ -55,8 +57,8 @@ except Exception:
         
 res_dir = os.path.join(base_path, 'res')
 print("[INFO] resouce path : " + res_dir)
-builders = []
-mdx_paths = []
+builders = {}
+mdx_paths = {}
 url_map = {}
 
 def get_url_map(mdx_path):
@@ -117,8 +119,9 @@ class MDXHttpHandler(SimpleHTTPRequestHandler):
         # Parse the URL path and query parameters
         parsed_url = urlparse(self.path)
         path_info = parsed_url.path
-        # query_params = parse_qs(parsed_url.query)
         path_info = os.path.normpath(path_info)
+        params = parse_qs(parsed_url.query)
+        dict_name = params.get("dict", [None])[0]
         # print(f'path_info {path_info}')
 
         # m = re.match('/(.*)', path_info)
@@ -133,16 +136,20 @@ class MDXHttpHandler(SimpleHTTPRequestHandler):
         elif file_util_get_ext(path_info) in content_type_map:
             content_type = content_type_map.get(file_util_get_ext(path_info), 'text/html; charset=utf-8')
             mdd_content = None
-            for b in builders:
+            for _, b in builders.items():
                 mdd_content = get_definition_mdd(path_info, b)
                 if mdd_content:
+                    # print(f"got mdd_content {len(mdd_content)} for {b._title}")
                     break
             self._send_response(200 if mdd_content else 404, [('Content-Type', content_type)], not is_head and mdd_content, is_head)
         else:
             wdef = ''
-            for b in builders:
-                wdef += get_definition_mdx(path_info[1:], b, res_dir=res_dir)
-            self._send_response(200 if wdef else 404, [('Content-Type', 'text/html; charset=utf-8')], wdef.encode('utf-8') or b'<h1>404 Not Found</h1>', is_head)
+            if dict_name:
+                wdef = get_definition_mdx(path_info[1:], builders[dict_name], res_dir=res_dir)
+            else:
+                for _, b in builders.items():
+                    wdef += get_definition_mdx(path_info[1:], b, res_dir=res_dir)
+            self._send_response(200 if wdef else 404, [('Content-Type', 'text/html; charset=utf-8'), ("X-Def-Size", len(wdef))], wdef.encode('utf-8') or b'<h1>404 Not Found</h1>', is_head)
 
 
 # 新线程执行的代码
@@ -164,54 +171,56 @@ if __name__ == '__main__':
     import argparse
     import json
     parser = argparse.ArgumentParser()
-    parser.add_argument("filename", nargs="*", help="mdx file name")
+    parser.add_argument("filename", nargs="*", help="dict_name:path/to/mdx/file. mdx file with name")
     args = parser.parse_args()
-    
-    mdx_paths = args.filename
-    print(f"mdx_paths {mdx_paths}")
+
+    for file in args.filename:
+        name, mdx_path = file.split(':')
+        mdx_paths[name] = mdx_path
+    # print(f"mdx_paths {mdx_paths}")
     config = {}
 
     try:
         with open(os.path.join(base_path, 'config.json'), 'r', encoding='utf-8') as f:
             config = json.load(f)
     except Exception as e:
-        print(f'[ERROR] Load config.json Failed. {e}')
+        print(f'{ERROR}[ERROR] Load config.json Failed. {e}{RESET}')
         # traceback.print_exc()
     
     if not mdx_paths and config:
-        mdx_paths = config.get('mdx_paths', [])
+        mdx_paths = config.get('mdx_paths', {})
 
     # use GUI to select file, default to extract
-    if not mdx_paths:
-        root = tk.Tk()
-        root.withdraw()
-        ret_path = filedialog.askopenfilename(parent=root)
-        if ret_path:
-            mdx_paths = [ret_path]
+    # if not mdx_paths:
+    #     root = tk.Tk()
+    #     root.withdraw()
+    #     ret_path = filedialog.askopenfilename(parent=root)
+    #     if ret_path:
+    #         mdx_paths = [ret_path]
 
-    print(f"mdx_paths {mdx_paths}")
-    for f in mdx_paths:
+    # print(f"mdx_paths {mdx_paths}")
+    for _, f in mdx_paths.items():
         if not os.path.exists(f):
-            print(f"[WARN] MDX/MDD file {f} does not exist.")
+            print(f"{WARN}[WARN] MDX/MDD file {f} does not exist.{RESET}")
             break
         else:
             url_map.update(get_url_map(f))
 
     print(f'[INFO] url_map {url_map}')
 
-    if config.get('mdx_paths', []) != mdx_paths:
+    if mdx_paths:
         config['mdx_paths'] = mdx_paths
         print(f"config {config}")
         try:
             with open(os.path.join(base_path, 'config.json'), 'w+', encoding='utf-8') as f:
                 json.dump(config, f, ensure_ascii=False, indent=2)
         except:
-            print(f'[ERROR] Save config.json Failed.')
+            print(f'{ERROR}[ERROR] Save config.json Failed.{RESET}')
             traceback.print_exc()
 
     if mdx_paths:
-        builders = [IndexBuilder(f) for f in mdx_paths]
+        builders = { name: IndexBuilder(f) for name, f in mdx_paths.items() }
         server_loop()
     else:
-        print("[ERROR] Exiting, no mdx paths.")
+        print(f"{ERROR}[ERROR] Exiting, no mdx paths.{RESET}")
 

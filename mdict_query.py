@@ -270,6 +270,7 @@ class IndexBuilder(object):
 
     def mdd_lookup(self, keyword, ignorecase=None):
         if not hasattr(self, '_mdd_db_path'):
+            print(f"No _mdd_db_path for {self._title}")
             return []
         conn = self.get_connection(self._tlocal_mdd_db_conn, self._mdd_db_path)
         return self.md_lookup(conn, self._mdd_file, keyword, decode=False, ignorecase=ignorecase)
