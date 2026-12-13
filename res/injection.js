@@ -51,22 +51,22 @@ document.addEventListener("DOMContentLoaded", function () {
 //   return Math.ceil(maxBottom + scrollTop + bottomPadding + bottomMargin);
 // }
 
-// function sendHeight() {
-//     // let height = Math.min(
-//     //     document.documentElement.scrollHeight,
-//     //     document.body ? document.body.scrollHeight : 50
-//     // );
-//     let height = Math.ceil(document.body.getBoundingClientRect().height);
-//     // const bodyStyle = getComputedStyle(document.body);
-//     // const topPadding = parseFloat(bodyStyle.paddingtop) || 0;
-//     // const topMargin = parseFloat(bodyStyle.margintop) || 0;
-//     // const bottomPadding = parseFloat(bodyStyle.paddingBottom) || 0;
-//     // const bottomMargin = parseFloat(bodyStyle.marginBottom) || 0;
-//     // height+=topPadding+topMargin+bottomPadding+bottomMargin;
-//     // let height = getActualContentHeight();
-//     console.log(`sendHeight ${height} of ${location.href}`);
-//     window.parent.postMessage({ type: "setObjectHeight", height }, "*");
-// }
+function sendHeight() {
+    let height = Math.min(
+        document.documentElement.scrollHeight,
+        document.body ? document.body.scrollHeight : 50
+    );
+    // let height = Math.ceil(document.body.getBoundingClientRect().height);
+    // const bodyStyle = getComputedStyle(document.body);
+    // const topPadding = parseFloat(bodyStyle.paddingtop) || 0;
+    // const topMargin = parseFloat(bodyStyle.margintop) || 0;
+    // const bottomPadding = parseFloat(bodyStyle.paddingBottom) || 0;
+    // const bottomMargin = parseFloat(bodyStyle.marginBottom) || 0;
+    // height+=topPadding+topMargin+bottomPadding+bottomMargin;
+    // let height = getActualContentHeight();
+    console.log(`sendHeight ${height} of ${location.href}`);
+    window.parent.postMessage({ type: "setObjectHeight", height }, "*");
+}
 
-// window.addEventListener("load", sendHeight);
-// window.addEventListener("resize", sendHeight);
+window.addEventListener("load", sendHeight);
+window.addEventListener("resize", sendHeight);
