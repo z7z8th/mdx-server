@@ -1,6 +1,7 @@
 import sys
 import re
 from file_util import *
+from mdict_query import IndexBuilder
 
 def get_definition_mdx(word, builder, res_dir):
     """根据关键字得到MDX词典的解释"""
@@ -39,7 +40,7 @@ def get_definition_mdx(word, builder, res_dir):
     output_html = str_content + injection_html
     return output_html
 
-def get_definition_mdd(word, builder):
+def get_definition_mdd(word, builder: IndexBuilder):
     """根据关键字得到MDX词典的媒体"""
     word = word.replace("/","\\")
     content = builder.mdd_lookup(word)
