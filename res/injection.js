@@ -8,17 +8,17 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const tag = link.getAttribute("href");
-        if (!tag) {
+        const href = link.getAttribute("href");
+        if (!href) {
             return;
         }
 
-        if (tag.startsWith("sound://")) {
+        if (href.startsWith("sound://")) {
             // Prevent default link navigation
             event.preventDefault();
 
             // Construct the audio source path
-            const audioSrc = "/" + tag.substring("sound://".length);
+            const audioSrc = "/" + href.substring("sound://".length);
 
             // Create a new HTML5 Audio object programmatically
             const audio = new Audio(audioSrc);
@@ -27,6 +27,10 @@ document.addEventListener("DOMContentLoaded", function () {
             audio.play().catch(err => {
                 console.error("Playback failed:", err);
             });
+        } else if (href.startsWith("/#")){
+            event.preventDefault();
+            // console.log(`${location.href} new hash ${href.slice(1)}`)
+            location.hash = href.slice(1)
         }
     });
 });
@@ -70,3 +74,29 @@ function sendHeight() {
 
 window.addEventListener("load", sendHeight);
 window.addEventListener("resize", sendHeight);
+
+
+function goToHashAfterRender(hash) {
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      const id = decodeURIComponent(hash.replace(/^#/, ""));
+      let el = document.getElementById(id) || document.getElementsByName(id)[0]
+      if (el) {
+        el.scrollIntoView({ block: "start" });
+        console.log(`scrollIntoView ${id}`)
+      } else {
+        console.log(`Can't find element with id/name ${id}`)
+      }
+    }, 50);
+  });
+}
+window.addEventListener("hashchange", (event) => {
+  goToHashAfterRender(window.location.hash);
+});
+
+// Optional: also jump if a hash is already present when the card/page loads
+document.addEventListener("DOMContentLoaded", () => {
+  if (window.location.hash) {
+    goToHashAfterRender(window.location.hash);
+  }
+});

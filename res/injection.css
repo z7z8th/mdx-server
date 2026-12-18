@@ -3,3 +3,10 @@ body{
     color: lightgray;
     background: black;
 }
+
+/* Native CSS highlight when #section-2 is in the URL */
+:target + * {
+  outline: 2px solid #f59e0b;
+  outline-offset: 4px;
+  transition: outline-color 0.8s ease, outline-offset 0.6s ease;
+}
